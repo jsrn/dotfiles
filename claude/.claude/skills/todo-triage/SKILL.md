@@ -1,7 +1,7 @@
 ---
 name: todo-triage
 description: Triage my pending GitLab TODOs into Taskwarrior (GitLab TODOs are the inbox, Taskwarrior is the single source of truth), then report my work tasks as a prioritised list (Act now / Review today / Assigned / Mark done), with the review type, size and urgency of each review request, and mark tasks done one by one after I confirm. Use when asked to "triage my TODOs", "go through my todos", "what's in my GitLab inbox", "what should I review today", or "what's waiting on me".
-allowed-tools: Bash(~/.claude/skills/todo-triage/scripts/gather.sh:*), Bash(jq:*), Bash(mktemp:*), Bash(glab api user:*), Bash(glab api projects/:*), Bash(glab api -X POST todos/:*), Bash(task project:work status:pending export)
+allowed-tools: Bash(~/.claude/skills/todo-triage/scripts/gather.sh:*), Bash(jq:*), Bash(mktemp:*), Bash(glab api user:*), Bash(glab api projects/:*), Bash(glab api -X POST todos/:*), Bash(task project:work status:pending export), Bash(claude --bg:*)
 ---
 
 # TODO triage
@@ -210,7 +210,33 @@ item from step 4 that I confirm, mark its TODOs done as in step 4.
 
 Report what was marked done and what was kept.
 
-## 8. Daily update, in the morning only
+## 8. Start reviews
+
+After step 7, offer to start a review session for each MR in **Act now** or
+**Review today** that has a review type. Only offer MRs in `gitlab-org/gitlab`,
+because the review skills work against that repository.
+
+Use one AskUserQuestion call with `multiSelect: true`. Put up to 4 MRs in each
+question, most urgent first. Label each option "!<iid> <type>, <size>", and
+put the one-line reason in its description. If I select nothing, do not start
+any sessions.
+
+Choose the skill from the review type:
+- Re-review → `/re-review <iid>`
+- A database review is still needed → `/db-review <iid>`
+- All other reviews → `/review-branch <iid>`
+
+For each MR that I select, run this from `~/code/gdk/gitlab`:
+
+    claude --bg -n "review-<iid>" "/<skill> <iid>"
+
+`review-branch` sessions share the GDK databases and can run specs, so do not
+start more than 3 of them at a time; say which ones you held back.
+
+Then show the session names, and tell me to use `claude agents` to list them
+and `claude attach review-<iid>` to open one.
+
+## 9. Daily update, in the morning only
 
 I run this triage at different times of the day. Do this step only when both
 of these are true:
