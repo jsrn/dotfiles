@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# UserPromptSubmit hook: on "/review-branch [level] <mr>", title the session "Review: <MR title>".
+# UserPromptSubmit hook: title the session after the MR under review.
+#   /review-branch [level] <mr>  -> "Review: <MR title>"
+#   /re-review <mr>              -> "Re-review: <MR title>"
+#   /db-review <mr>              -> "DB review: <MR title>"
 set -uo pipefail
 
 prompt=$(jq -r '.prompt // ""')
-[[ $prompt =~ ^[[:space:]]*/review-branch[[:space:]]+(.*)$ ]] || exit 0
+[[ $prompt =~ ^[[:space:]]*/(review-branch|re-review|db-review)[[:space:]]+(.*)$ ]] || exit 0
+
+case ${BASH_REMATCH[1]} in
+  review-branch) prefix="Review" ;;
+  re-review)     prefix="Re-review" ;;
+  db-review)     prefix="DB review" ;;
+esac
 
 mr=""
-for arg in ${BASH_REMATCH[1]}; do
+for arg in ${BASH_REMATCH[2]}; do
   case $arg in
     low|medium|high|xhigh|max) ;;
     *) mr=$arg; break ;;
@@ -17,5 +26,5 @@ done
 title=$(glab mr view "$mr" -F json 2>/dev/null | jq -r '.title // empty')
 [[ -n $title ]] || title="!${mr##*/}"
 
-jq -n --arg t "Review: $title" \
+jq -n --arg t "$prefix: $title" \
   '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", sessionTitle: $t}}'
