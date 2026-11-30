@@ -1,7 +1,7 @@
 ---
 name: daily-update
-description: Draft my post for the team's daily update thread — the work I did since my last update, from ~/Desktop/work.md, and today's priorities as themes, from Taskwarrior. Use at the end of a morning `todo-triage` run, and when asked for "my daily update", "standup post", "what did I do since my last update", or "a report of my work on <days> and my priorities today".
-allowed-tools: Read(~/Desktop/work.md), Bash(date:*), Bash(task project:work status:pending export), Bash(jq:*), Bash(cat ~/.local/state/daily-update/last:*), Bash(mkdir -p ~/.local/state/daily-update:*), Bash(glab orbit context:*)
+description: Draft my post for the team's daily update thread — the work I did since my last update, from ~/claude-memory/work.md, and today's priorities as themes, from Taskwarrior. Use at the end of a morning `todo-triage` run, and when asked for "my daily update", "standup post", "what did I do since my last update", or "a report of my work on <days> and my priorities today".
+allowed-tools: Read(~/claude-memory/work.md), Bash(date:*), Bash(task project:work status:pending export), Bash(jq:*), Bash(cat ~/.local/state/daily-update/last:*), Bash(mkdir -p ~/.local/state/daily-update:*), Bash(glab orbit context:*)
 ---
 
 # Daily update
@@ -14,18 +14,18 @@ I can copy it. Do not post it anywhere yourself.
 
 1. Get today's date with `date '+%Y-%m-%d'`. Do not assume it.
 2. Read the date of my last update: `cat ~/.local/state/daily-update/last`.
-3. The range is every day in `~/Desktop/work.md` after that date and before
+3. The range is every day in `~/claude-memory/work.md` after that date and before
    today.
 4. If I name the days ("Monday and Tuesday"), use those days instead.
 5. If the file does not exist, or the range is empty, use the last day
-   before today that has a heading in `~/Desktop/work.md`.
+   before today that has a heading in `~/claude-memory/work.md`.
 
 Never include today's block in the previous work. Work I started today is
 part of today's priorities.
 
 ## 2. Previous work
 
-Read `~/Desktop/work.md` in full. Merge all days in the range into **one**
+Read `~/claude-memory/work.md` in full. Merge all days in the range into **one**
 section, even when the range has more than one day:
 
 - Heading: the range, in the `work-log` date format. One day:
@@ -66,7 +66,7 @@ The level of detail is important:
 - If not, run `task project:work status:pending export` and use the tasks
   that are overdue, due within 2 working days, or `priority:H` or
   `priority:M`. Leave out blocked tasks.
-- Add the MRs and issues in today's block of `~/Desktop/work.md` that are
+- Add the MRs and issues in today's block of `~/claude-memory/work.md` that are
   not finished (for example, a review that I started today).
 
 ### Group into themes

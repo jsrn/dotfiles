@@ -26,10 +26,13 @@
   - Map severity to a label and decoration. For example, a blocker is `issue (blocking):`, and a nit is `nitpick:`. A nitpick is non-blocking by definition, so do not decorate it with `(non-blocking)`.
   - To cite a documented rule in a comment, link the published page on `docs.gitlab.com`, not a repository file path. See the `glab` skill's posting rules.
 
+# Working files
+
+Store all working files that you write for me in `~/claude-memory`: drafts, review notes, plans, data, and similar files. Put files for one topic in a subfolder, for example `~/claude-memory/retention/`. Do not use the session scratchpad, `/tmp`, `~/Desktop`, or my home directory for files that I must keep.
 
 # Work log
 
-Invoke the `work-log` skill to record my work in `~/Desktop/work.md`:
+Invoke the `work-log` skill to record my work in `~/claude-memory/work.md`:
 
 - At the start of a code review or re-review, when you know the MR. Do not wait until the review is complete.
 - When you finish other units of work for me: posting MR comments, opening or pushing to an MR, or picking up an issue.

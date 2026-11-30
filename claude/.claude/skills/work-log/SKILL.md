@@ -1,13 +1,13 @@
 ---
 name: work-log
-description: Add an entry to my daily work log at ~/Desktop/work.md, and copy notable work to my brag document at ~/brag.md. Use at the start of a code review or re-review of an MR (as soon as the MR is known), after I finish other units of work in the session — posting review comments, opening or pushing to an MR, or picking up an issue or work item — and when I ask to "log this", "add to my work log", or "note this in work.md".
+description: Add an entry to my daily work log at ~/claude-memory/work.md, and copy notable work to my brag document at ~/brag.md. Use at the start of a code review or re-review of an MR (as soon as the MR is known), after I finish other units of work in the session — posting review comments, opening or pushing to an MR, or picking up an issue or work item — and when I ask to "log this", "add to my work log", or "note this in work.md".
 argument-hint: "[code|review|other] [note]"
-allowed-tools: Read(~/Desktop/work.md), Edit(~/Desktop/work.md), Write(~/Desktop/work.md), Read(~/brag.md), Edit(~/brag.md), Write(~/brag.md), Bash(date:*), Bash(glab mr view:*), Bash(glab issue view:*), Bash(glab orbit context:*)
+allowed-tools: Read(~/claude-memory/work.md), Edit(~/claude-memory/work.md), Write(~/claude-memory/work.md), Read(~/brag.md), Edit(~/brag.md), Write(~/brag.md), Bash(date:*), Bash(glab mr view:*), Bash(glab issue view:*), Bash(glab orbit context:*)
 ---
 
 # Work log
 
-Record what I did in `~/Desktop/work.md`, under today's date heading.
+Record what I did in `~/claude-memory/work.md`, under today's date heading.
 
 ## File format
 
@@ -59,7 +59,7 @@ Record what I did in `~/Desktop/work.md`, under today's date heading.
 ## Steps
 
 1. Run `date '+%-d %B %Y'` and build the heading.
-2. Read `~/Desktop/work.md`. If it does not exist, create it.
+2. Read `~/claude-memory/work.md`. If it does not exist, create it.
 3. Find today's heading. If absent, append it at the end of the file,
    preceded by a blank line.
 4. Under today's heading, find or create the right section, keeping the
