@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# Set up or tear down a worktree for reviewing a GitLab merge request.
+# Written for macOS bash 3.2: no mapfile, and empty arrays are guarded under set -u.
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+Usage:
+  review-worktree setup <mr-iid> [-R <repo>]
+  review-worktree teardown <mr-iid> [--yes] [--keep-branch]
+
+Run from anywhere in the main checkout. The worktree goes to
+<main>/.claude/worktrees/mr-<iid>.
+
+setup     Check out the MR with `glab mr checkout --worktree`, then symlink
+          every git-ignored file in the main checkout's config/ into it.
+          Re-running updates the worktree. Uses --branch review-mr-<iid>
+          when the source branch is checked out in another worktree.
+teardown  Remove the worktree and the local branch that setup created.
+          Refuses when untracked or modified files would be lost, and lists
+          them, unless --yes is given. Keeps the branch when it has commits
+          that are not on its upstream, or with --keep-branch.
+EOF
+  exit 2
+}
+
+die() { echo "review-worktree: $*" >&2; exit 1; }
+say() { echo "review-worktree: $*"; }
+indent() { sed 's/^/  /'; }
+
+[[ $# -ge 2 ]] || usage
+cmd=$1
+iid=${2#!}
+shift 2
+[[ $iid =~ ^[0-9]+$ ]] || die "expected an MR IID, got '$iid'"
+
+main=$(git worktree list --porcelain 2>/dev/null | awk 'NR == 1 && /^worktree / { print substr($0, 10) }')
+[[ -n $main ]] || die "run this inside a git checkout"
+rel=.claude/worktrees/mr-$iid
+wt=$main/$rel
+state_dir=$(git -C "$main" rev-parse --path-format=absolute --git-common-dir)/review-worktrees
+state_file=$state_dir/$iid
+
+# Prints the paths of other worktrees that have $1 checked out.
+other_checkouts() {
+  git -C "$main" worktree list --porcelain |
+    awk -v want="branch refs/heads/$1" -v self="worktree $wt" '
+      /^worktree / { cur = $0 }
+      $0 == want && cur != self { print substr(cur, 10) }'
+}
+
+setup() {
+  local repo_args=()
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      -R) [[ $# -ge 2 ]] || usage; repo_args=(-R "$2"); shift 2 ;;
+      *) usage ;;
+    esac
+  done
+
+  local mr_json source_branch head_sha base_sha
+  mr_json=$(glab mr view "$iid" ${repo_args[@]+"${repo_args[@]}"} -F json)
+  source_branch=$(jq -r .source_branch <<<"$mr_json")
+  head_sha=$(jq -r .diff_refs.head_sha <<<"$mr_json")
+  base_sha=$(jq -r .diff_refs.base_sha <<<"$mr_json")
+
+  local local_branch=$source_branch checkout_args=()
+  if [[ -n $(other_checkouts "$source_branch") ]]; then
+    local_branch=review-mr-$iid
+    checkout_args=(--branch "$local_branch")
+  fi
+
+  # Record whether setup creates the branch, so teardown deletes only what setup made.
+  # A branch that is checked out only in this MR's worktree came from an earlier setup.
+  if [[ ! -f $state_file ]]; then
+    local created=1
+    if git -C "$main" show-ref --verify --quiet "refs/heads/$local_branch" &&
+      [[ ! -d $wt ]]; then
+      created=0
+    fi
+    mkdir -p "$state_dir"
+    printf 'branch=%s\ncreated_branch=%s\n' "$local_branch" "$created" >"$state_file"
+  fi
+
+  (cd "$main" && glab mr checkout "$iid" --worktree "$rel" \
+    ${checkout_args[@]+"${checkout_args[@]}"} ${repo_args[@]+"${repo_args[@]}"})
+
+  local linked=0 status path
+  while read -r status path; do
+    [[ $status == '!!' ]] || continue
+    path=${path%/}
+    if [[ -e $wt/$path && ! -L $wt/$path ]]; then
+      say "skipped $path: the worktree has its own copy"
+      continue
+    fi
+    ln -sfn "$main/$path" "$wt/$path"
+    linked=$((linked + 1))
+  done < <(git -C "$main" status --ignored --porcelain config)
+
+  local actual_sha
+  actual_sha=$(git -C "$wt" rev-parse HEAD)
+  say "worktree: $wt"
+  say "branch:   $(git -C "$wt" symbolic-ref --quiet --short HEAD || echo '(detached)')"
+  say "config:   $linked symlinks from $main/config"
+  if [[ $actual_sha != "$head_sha" ]]; then
+    say "WARNING: HEAD is $actual_sha, but the MR head_sha is $head_sha"
+  fi
+
+  git -C "$wt" fetch --quiet origin "$base_sha" 2>/dev/null || true
+  if git -C "$wt" diff --name-only "$base_sha...$head_sha" 2>/dev/null | grep -qx 'db/structure.sql'; then
+    say "WARNING: this MR changes db/structure.sql. The worktree shares GDK's databases."
+  fi
+}
+
+teardown() {
+  local yes=0 keep_branch=0
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      --yes) yes=1; shift ;;
+      --keep-branch) keep_branch=1; shift ;;
+      *) usage ;;
+    esac
+  done
+
+  [[ -d $wt ]] || die "no worktree at $wt"
+
+  local branch created=0
+  branch=$(git -C "$wt" symbolic-ref --quiet --short HEAD || true)
+  if [[ -f $state_file ]]; then
+    created=$(awk -F= '$1 == "created_branch" { print $2 }' "$state_file")
+  fi
+
+  local untracked modified
+  untracked=$(git -C "$wt" ls-files --others --exclude-standard)
+  modified=$(git -C "$wt" diff --name-only HEAD)
+  if [[ -n $untracked || -n $modified ]]; then
+    [[ -z $untracked ]] || { say "untracked files that will be deleted:"; printf '%s\n' "$untracked" | indent; }
+    [[ -z $modified ]] || { say "modified files whose changes will be lost:"; printf '%s\n' "$modified" | indent; }
+    [[ $yes == 1 ]] || die "nothing removed. Re-run with --yes to remove the worktree anyway."
+  fi
+
+  if [[ -n $branch && $created == 1 && $keep_branch == 0 ]]; then
+    local unpushed
+    unpushed=$(git -C "$wt" log --oneline '@{upstream}..HEAD' 2>/dev/null || echo '(no upstream)')
+    if [[ -n $unpushed ]]; then
+      say "keeping branch $branch: it has commits that are not on its upstream:"
+      printf '%s\n' "$unpushed" | indent
+      keep_branch=1
+    fi
+  fi
+
+  # --force: the config symlinks and any PoC specs make the worktree unclean.
+  git -C "$main" worktree remove --force "$wt"
+  say "removed $wt"
+
+  if [[ -n $branch && $created == 1 && $keep_branch == 0 ]]; then
+    if [[ -n $(other_checkouts "$branch") ]]; then
+      say "keeping branch $branch: another worktree has it checked out"
+    else
+      git -C "$main" branch -D "$branch"
+    fi
+  elif [[ -n $branch ]]; then
+    say "kept branch $branch"
+  fi
+
+  rm -f "$state_file"
+}
+
+case $cmd in
+  setup) setup "$@" ;;
+  teardown) teardown "$@" ;;
+  *) usage ;;
+esac

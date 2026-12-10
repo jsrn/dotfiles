@@ -43,3 +43,6 @@
 [color "blame"]
   repeatedLines = white dim
 
+[user]
+	email = jnutt@gitlab.com
+	name = James Nutt
