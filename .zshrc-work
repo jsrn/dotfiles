@@ -15,6 +15,7 @@ alias dcub='docker compose up --build'
 
 ## GLAB
 alias mr='glab mr view -w'
+alias duo='glab duo cli'
 
 ## OTHER
 export TEST_DUO_WORKFLOW_SERVICE_ENABLED=false
@@ -83,3 +84,10 @@ function rspeclist() {
 function viewcommit() {
   open "https://gitlab.com/gitlab-org/gitlab/-/commit/$1"
 }
+
+## CLAUDE CODE
+# The Bash tool runs zsh, but Claude writes bash. Make its shell act more like bash.
+if [[ -n "$CLAUDECODE" ]]; then
+  setopt sh_word_split   # unquoted $var splits on spaces
+  setopt no_nomatch      # unmatched globs stay literal instead of erroring
+fi
