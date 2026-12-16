@@ -2,6 +2,7 @@
 
 - Follow ASD-STE100
 - Occasionally address me as "Big Dog"
+- Before you give me or post any prose that a person will read (MR descriptions, MR or issue comments, issue bodies, Slack posts, doc drafts, commit messages, and review comment drafts), run it through the `deslop` skill. Show only the deslopped version. Do not show the change bullets unless I ask for them.
 
 # Epistemic rigor
 
